@@ -1,29 +1,6 @@
 # Syscall Orchestra — Turning a Running Program into Music
 
-A real-time Linux operating system project that traces target execution and decodes its system calls via `ptrace`. The long-term goal is to transform that trace into musical notes in real time; this is a work in progress.
-
----
-
-## Current Status (Review 1)
-
-**Working now:**
-- Process launch via `fork()` + `ptrace(PTRACE_TRACEME)` + `execve()`
-- Full `ptrace(PTRACE_SYSCALL)` entry/exit tracing loop with `waitpid()` state machine
-- Register decoding via `PTRACE_GETREGS` (syscall number, 6 arguments, return value)
-- Syscall-to-name/category lookup table and argument formatting (`decoder.c`)
-- Thread-safe bounded event queue with drop-on-full throttling (`event_queue.c`)
-- Live terminal display + final statistics summary (`display.c`)
-- Graceful shutdown on `SIGINT`/`SIGTERM` (`signal_handler.c`)
-- Two working demo targets: `file_activity`, `process_activity`
-- `--no-audio`, `--verbose`, `--debug` (PTRACE_PEEKTEXT) flags
-
-**Not implemented yet (planned for Review 2):**
-- Real PCM waveform synthesis and ALSA/`aplay` audio output. `sound_engine.c` currently
-  ships as a stub that drains the event queue on a worker thread but does not produce
-  sound — see the comment block at the top of that file.
-- `network_activity` / `mixed_activity` demo targets (drafted separately, not wired
-  into the default build yet — see `targets_phase2/`)
-- `--quiet` / `--stats`-only output modes
+A real-time Linux operating system project that traces target execution, decodes its system calls via `ptrace`, and transforms them into musical notes in real time.
 
 ---
 
@@ -118,13 +95,45 @@ Runs a target creating child processes and running `/bin/true`:
 ./syscall_orchestra ./targets/process_activity
 ```
 
-### 3. Advanced Flags
-- `--no-audio`: Skips the (currently stub) sound engine entirely.
+### 3. Mixed Activity Demo
+Runs a complex target doing file I/O, process creations, and memory mapping:
+```bash
+./syscall_orchestra ./targets/mixed_activity
+```
+
+### 4. Running Without Audio
+Run without launching the sound engine or opening audio output (highly useful for remote SSH connections or servers):
+```bash
+./syscall_orchestra --no-audio ./targets/mixed_activity
+```
+
+### 5. Advanced Flags
 - `--verbose`: Shows entry and exit details for every system call.
 - `--debug`: Peeks at instructions using `PTRACE_PEEKTEXT` at each stop.
+- `--quiet`: Hides live logs, showing the final statistics table only.
+- `--intro FILE`: Plays your own music file before tracing starts (see below).
+- `--outro FILE`: Plays your own music file after tracing ends (see below).
+- `--music-secs N`: Cuts intro/outro music off after N seconds (default: plays the whole file).
 
-> `mixed_activity` and `network_activity` targets exist as source under
-> `targets_phase2/` but aren't part of the current build — planned for the next milestone.
+### 6. Your Own Intro & Outro Music
+A whole song can't be mapped onto syscalls one-to-one (a program makes hundreds of
+syscalls per second, while each note lasts 40-160 ms and the engine plays at most ~40
+notes/sec), so the live tones stay short and your own music frames the performance:
+
+```bash
+./syscall_orchestra --intro music/intro.wav --outro music/outro.wav ./targets/mixed_activity
+```
+Order of events: **intro music -> live syscall tones + trace -> summary table -> outro music**.
+
+- **Use WAV where possible** (works with `paplay`/`aplay` with nothing extra installed).
+  MP3/OGG/FLAC work too if `ffmpeg` (ffplay) or `mpg123` is installed.
+- Long song? Trim it: `ffmpeg -i song.mp3 -t 10 -af "afade=t=out:st=8:d=2" music/intro.wav`
+  or just pass `--music-secs 10`.
+- `Ctrl+C` during the intro quits before tracing; `Ctrl+C` during tracing skips the outro.
+- `--no-audio` disables intro/outro as well. A missing file or missing player only prints a
+  warning; tracing still runs.
+- The project ships with `music/intro.wav` (cartoon jump) and `music/outro.wav` (cat meow),
+  trimmed and level-matched from the originals in `music/original/`. See `music/README.md`.
 
 ---
 
@@ -144,6 +153,14 @@ sudo ./syscall_orchestra ./targets/file_activity
 ### WSL (Windows Subsystem for Linux) considerations
 - Standard WSL1 does not support complete `ptrace` system call registers or the state machine. Use **WSL2** (which runs a full Linux kernel).
 - Audio devices under WSL2 may require installing pulse/system audio configurations (`wslg` or `pulseaudio`). If audio output fails to initialize, the app automatically falls back to silent tracing, preventing crashes.
+
+### Intro/outro music is silent (WSL2)
+The tracer itself is fine - there is just no sound device reachable. On Windows 11 / recent WSL2
+(WSLg), install the PulseAudio client tools and try again:
+```bash
+sudo apt install pulseaudio-utils ffmpeg
+paplay music/intro.wav      # should play through your Windows speakers
+```
 
 ### Audio is stuttering or delayed
 Syscall Orchestra has built-in queue throttling and rate limiting. If the target runs thousands of calls rapidly, some audio notes are dropped (`Dropped` in final statistics) to preserve real-time visual output and prevent stuttering. Use `--no-audio` to test performance at pure speed.

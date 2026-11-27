@@ -36,6 +36,8 @@ int tracer_run(pid_t target_pid, event_queue_t *queue) {
     display_header(g_config.target_path, target_pid);
 
     bool is_entry = true;
+    bool startup_done = false;  // true once the target's own code starts (sound turns on)
+    bool seen_munmap = false;
 
     // Tell child to continue to next syscall entry
     if (ptrace(PTRACE_SYSCALL, target_pid, 0, 0) < 0) {
@@ -134,8 +136,23 @@ int tracer_run(pid_t target_pid, event_queue_t *queue) {
                     format_syscall_event(&ev);
                     display_event(&ev);
 
+                    // Stay silent during program startup (dynamic loader noise is the
+                    // same for every program). Sound starts once the target's own
+                    // code begins: after the first munmap, at the next brk(addr != 0).
+                    // Fallback: start after 60 syscalls (e.g. static binaries).
+                    bool play_now = startup_done;
+                    if (!startup_done) {
+                        if (strcmp(ev.name, "munmap") == 0) {
+                            seen_munmap = true;
+                        } else if (seen_munmap && strcmp(ev.name, "brk") == 0 && ev.args[0] != 0) {
+                            startup_done = true;
+                        } else if (g_stats.total_syscalls > 60) {
+                            startup_done = true;
+                        }
+                    }
+
                     // Push event to audio queue (once per syscall at entry)
-                    if (queue && !g_config.no_audio) {
+                    if (queue && !g_config.no_audio && play_now && ev.sound != SOUND_NONE) {
                         event_queue_push(queue, &ev);
                     }
 
@@ -165,6 +182,17 @@ int tracer_run(pid_t target_pid, event_queue_t *queue) {
         }
     }
 
+        
+    if (!g_config.no_audio) {
+        for (int i = 0; i < 200; i++) {
+            pthread_mutex_lock(&queue->lock);
+            int pending = queue->count;
+            pthread_mutex_unlock(&queue->lock);
+            if (pending == 0) break;
+            usleep(50 * 1000);
+        }
+        usleep(300 * 1000); // let the very last note finish before the summary prints
+    }
     display_summary(&g_stats);
     return 0;
 }

@@ -70,6 +70,9 @@ typedef struct {
     bool debug;
     bool quiet;
     bool stats_only;
+    const char *intro_path;   // optional music file played before tracing starts
+    const char *outro_path;   // optional music file played after tracing ends
+    int music_max_secs;       // cap for intro/outro length (0 = play whole file)
     const char *target_path;
     char **target_argv;
     int target_argc;

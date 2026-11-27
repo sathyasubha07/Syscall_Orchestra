@@ -16,7 +16,7 @@ if [ ! -f "./syscall_orchestra" ]; then
     exit 1
 fi
 
-for target in file_activity process_activity; do
+for target in file_activity process_activity network_activity mixed_activity; do
     if [ ! -f "./targets/$target" ]; then
         echo -e "${COLOR_RED}FAIL: Target binary './targets/$target' not found.${COLOR_RESET}"
         exit 1
@@ -63,7 +63,17 @@ run_test_and_check "Process Activity Syscalls" \
     "./syscall_orchestra --no-audio ./targets/process_activity" \
     "clone|fork|execve|wait"
 
-# 4. Test Debug Mode with PTRACE_PEEKTEXT
+# 4. Test Network Activity tracing & decoding
+run_test_and_check "Network Activity Syscalls" \
+    "./syscall_orchestra --no-audio ./targets/network_activity" \
+    "socket|bind|connect|send"
+
+# 5. Test Mixed Activity tracing & decoding
+run_test_and_check "Mixed Activity Syscalls" \
+    "./syscall_orchestra --no-audio ./targets/mixed_activity" \
+    "mmap|brk|munmap"
+
+# 6. Test Debug Mode with PTRACE_PEEKTEXT
 run_test_and_check "Debug PTRACE_PEEKTEXT logs" \
     "./syscall_orchestra --no-audio --debug ./targets/file_activity" \
     "DEBUG PTRACE_PEEKTEXT"

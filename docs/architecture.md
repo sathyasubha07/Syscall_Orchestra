@@ -75,12 +75,25 @@ To prevent tracer execution hangs, the tracing loop and audio engine are decoupl
 
 ---
 
-## 5. Audio Synthesis Engine (Planned — Review 2)
+## 5. Audio Synthesis Engine
 
-The design target is 16-bit Mono PCM synthesis at 44.1 kHz, with procedurally generated
-sine/square/triangle waveforms shaped by attack-decay envelopes, output via ALSA with an
-`aplay` pipe fallback and a silent mock mode if no audio device is available.
+The audio engine produces 16-bit Mono PCM samples at 44.1 Hz:
+- **Procedural Sound**: Audio waveforms are synthesized dynamically in memory. Sine, square, and triangle waves are modulated with attack-decay envelopes and sweeps to construct specific musical notes.
+- **Output Portability**: The engine checks for direct ALSA output (`libasound`). If absent, it attempts to open a pipe (`aplay`). If both fail, it switches silently to mock mode, continuing trace execution and terminal reporting without crashing.
 
-In the current build, `sound_engine.c` implements only the consumer-thread scaffolding
-(it drains the event queue so tracing is never blocked) — the actual waveform synthesis
-and audio device output are not implemented yet.
+## 6. Intro / Outro Music (`music_player.c`)
+
+Per-syscall tones are intentionally short and rate-limited (25 ms minimum spacing, 256-slot queue that
+drops events when full), so a full song cannot follow the trace. Instead, user-supplied music frames it:
+
+1. `--intro FILE` is played to completion **before** the sound engine opens the audio device and
+   before the target is launched, so the two never compete for the sound card.
+2. The trace runs with the normal real-time syscall tones.
+3. `--outro FILE` is played **after** the summary table is printed and `sound_engine_cleanup()` has
+   drained and closed the device.
+
+The module `fork()`s a command-line player (paplay -> aplay -> ffplay -> mpv for WAV; ffplay -> mpg123 ->
+mpv -> paplay for other formats, never `aplay`, which would play non-WAV data as static) and polls it with
+`waitpid(WNOHANG)`. The player runs in its own process group, so `Ctrl+C` or `--music-secs` can stop it
+and anything it spawned with a single `kill(-pgid)`. Players are silenced via `/dev/null` so they never
+interleave with the trace output.

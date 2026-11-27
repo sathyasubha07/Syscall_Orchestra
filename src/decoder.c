@@ -66,21 +66,22 @@ static const syscall_entry_t g_syscall_table[] = {
     { 48,  "shutdown",   CATEGORY_NETWORK, SOUND_DESCENDING_BLIP, "Descending Blip" },
     { 49,  "bind",       CATEGORY_NETWORK, SOUND_SUSTAINED_TONE,  "Sustained Tone" },
     { 50,  "listen",     CATEGORY_NETWORK, SOUND_SUSTAINED_TONE,  "Sustained Tone" },
+    { 53,  "socketpair", CATEGORY_NETWORK, SOUND_SUSTAINED_TONE,  "Sustained Tone" },
     { 288, "accept4",    CATEGORY_NETWORK, SOUND_SUSTAINED_TONE,  "Sustained Tone" },
 
     // Other common
     { 7,   "poll",       CATEGORY_OTHER,   SOUND_NEUTRAL_BLIP,    "Neutral Blip" },
     { 13,  "rt_sigaction", CATEGORY_OTHER, SOUND_NEUTRAL_BLIP,    "Neutral Blip" },
-    { 14,  "rt_sigprocmask", CATEGORY_OTHER, SOUND_NEUTRAL_BLIP,  "Neutral Blip" },
+    { 14,  "rt_sigprocmask", CATEGORY_OTHER, SOUND_NONE,          "Silent" },
     { 16,  "ioctl",      CATEGORY_OTHER,   SOUND_NEUTRAL_BLIP,    "Neutral Blip" },
     { 21,  "access",     CATEGORY_OTHER,   SOUND_NEUTRAL_BLIP,    "Neutral Blip" },
     { 23,  "select",     CATEGORY_OTHER,   SOUND_NEUTRAL_BLIP,    "Neutral Blip" },
     { 24,  "sched_yield",CATEGORY_OTHER,   SOUND_NEUTRAL_BLIP,    "Neutral Blip" },
-    { 35,  "nanosleep",  CATEGORY_OTHER,   SOUND_NEUTRAL_BLIP,    "Neutral Blip" },
+    { 35,  "nanosleep",  CATEGORY_OTHER,   SOUND_NONE,            "Silent" },
     { 89,  "readlink",   CATEGORY_OTHER,   SOUND_NEUTRAL_BLIP,    "Neutral Blip" },
     { 158, "arch_prctl", CATEGORY_OTHER,   SOUND_NEUTRAL_BLIP,    "Neutral Blip" },
     { 202, "futex",      CATEGORY_OTHER,   SOUND_NEUTRAL_BLIP,    "Neutral Blip" },
-    { 230, "clock_nanosleep", CATEGORY_OTHER, SOUND_NEUTRAL_BLIP, "Neutral Blip" }
+    { 230, "clock_nanosleep", CATEGORY_OTHER, SOUND_NONE,         "Silent" }
 };
 
 static const size_t g_num_syscalls = sizeof(g_syscall_table) / sizeof(g_syscall_table[0]);
